@@ -149,7 +149,7 @@ tfoot td{font-weight:800}
 <section class="wrap wk">
   <h2>Semana a semana</h2>
   <table class="dd wt"><thead><tr><th>Semana</th><th>Horas</th><th>Contrato</th><th>Compl.</th><th class="xs">Ajustes</th></tr></thead><tbody id="wb"></tbody><tfoot id="wf"></tfoot></table>
-  <p class="small">Complementarias = horas que pasan de tu contrato en esa semana. Si la semana empieza o acaba en otro mes, su contrato son tus horas diarias × los días de este mes (sin pasar de tus horas semanales).</p>
+  <p class="small">Complementarias = horas que pasan de tu contrato en esa semana. Si la semana empieza o acaba en otro mes, su contrato se reparte por los días de este mes (horas semanales ÷ 5 por día, sin pasar de tus horas semanales).</p>
 
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:28px"><h2 style="margin:0">Día a día</h2><button class="btn" id="bAll">Ver también los días vacíos</button></div><p class="small" id="ddE" style="margin:0 0 10px"></p>
   <table class="dd"><thead><tr><th>Fecha</th><th>Iniciar</th><th>Terminar</th><th class="xs">Pausa</th><th>Hora</th><th class="xs">Nocturnas</th><th class="xs">Ajustes</th></tr></thead><tbody id="db"></tbody></table>
@@ -200,8 +200,8 @@ const MN=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Sep
 const DS=['lun','mar','mié','jue','vie','sáb','dom'];
 const pad=n=>String(n).padStart(2,'0');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DEF={week:40,dayH:8,rate:0,comp:0,night:0};
-function clean(o){const s={...DEF,...(o||{})};return{week:+s.week||0,dayH:+s.dayH||0,rate:+s.rate||0,comp:+s.comp||0,night:+s.night||0}}
+const DEF={week:40,rate:0,comp:0,night:0};
+function clean(o){const s={...DEF,...(o||{})};return{week:+s.week||0,rate:+s.rate||0,comp:+s.comp||0,night:+s.night||0}}
 const now=new Date();
 let cur={y:now.getFullYear(),m:now.getMonth()},showAll=false;
 let S={settings:{...DEF},template:null,months:{}};
@@ -225,7 +225,7 @@ function calc(r){
   if(!r)return{sh:0,adj:0,vac:0,t:0,ni:0};
   const w=r.type==='work',sl=w?(r.shifts||[]):[];
   const sh=Math.max(0,sl.reduce((a,s)=>a+dur(s[0],s[1]),0)-(w?(r.brk||0):0));
-  const vac=(r.type==='vac'||r.type==='fest')?S.settings.dayH*60:0;
+  const vac=(r.type==='vac'||r.type==='fest')?S.settings.week*60/5:0;
   const adj=w?(r.adj||0):0;
   return{sh,adj,vac,t:sh+adj+vac,ni:sl.reduce((a,s)=>a+night(s[0],s[1]),0)};
 }
@@ -259,7 +259,7 @@ function render(){
   $('#hint').style.display=Object.keys(days).length?'none':'';
   // semanas
   let comp=0,ctr=0;
-  W.forEach(w=>{w.c=w.n>=7?st.week*60:(st.dayH?Math.min(st.week*60,w.n*st.dayH*60):st.week*60*w.n/7);w.x=Math.max(0,w.t-w.c);comp+=w.x;ctr+=w.c});
+  W.forEach(w=>{w.c=w.n>=7?st.week*60:Math.min(st.week*60,w.n*st.week*60/5);w.x=Math.max(0,w.t-w.c);comp+=w.x;ctr+=w.c});
   const ms=MN[m].slice(0,3).toLowerCase(),rng=w=>w.from+(w.to!==w.from?'–'+w.to:'')+' '+ms;
   const adjTd=a=>'<td class="xs num '+(a>0?'plus':a<0?'minus':'')+'">'+(a?fmtS(a):'—')+'</td>';
   $('#wb').innerHTML=W.map((w,i)=>'<tr><td>Sem. '+(i+1)+' <small style="color:var(--mut)">'+rng(w)+'</small></td><td class="num">'+fmt(w.t)+' h</td><td class="num">'+fmt(w.c)+' h</td><td class="num">'+(w.x?'<b class="plus">'+fmt(w.x)+' h</b>':'—')+'</td>'+adjTd(w.adj,1)+'</tr>').join('');
@@ -416,9 +416,9 @@ $('#bTpl').addEventListener('click',()=>{
 // contrato y sueldo
 function openCfg(first){
   const s=S.settings,f=(id,l,v,st)=>'<label><span class="fl">'+l+'</span><input class="in" type="number" id="'+id+'" value="'+v+'" min="0" step="'+st+'"></label>';
-  openS((first?'<h3>¡Hola! Empecemos</h3><p class="small" style="margin-top:0">Rellena estos datos de tu contrato (lo puedes cambiar cuando quieras en «Mi contrato»). Si no sabes alguno, déjalo como está.</p>':'<h3>Mi contrato</h3>')+'<div class="grid2">'+f('cW','Horas de contrato a la semana',s.week,'0.5')+f('cD','Horas de contrato al día',s.dayH,'0.5')+f('cR','Precio hora normal (€)',s.rate,'0.01')+f('cC','Precio hora complementaria (€)',s.comp,'0.01')+f('cN','Plus por hora nocturna (€)',s.night,'0.01')+'</div><p class="small">Un día de vacaciones o festivo cuenta como tus horas diarias. Las horas nocturnas son las trabajadas entre las 22:00 y las 6:00; si no cobras plus, deja 0.</p><div class="foot"><button class="btn" id="cCan">'+(first?'Ahora no':'Cancelar')+'</button><button class="btn p" id="cOk">'+(first?'Empezar':'Guardar')+'</button></div>');
+  openS((first?'<h3>¡Hola! Empecemos</h3><p class="small" style="margin-top:0">Rellena estos datos de tu contrato (lo puedes cambiar cuando quieras en «Mi contrato»). Si no sabes alguno, déjalo como está.</p>':'<h3>Mi contrato</h3>')+'<div class="grid2">'+f('cW','Horas de contrato a la semana',s.week,'0.5')+f('cR','Precio hora normal (€)',s.rate,'0.01')+f('cC','Precio hora complementaria (€)',s.comp,'0.01')+f('cN','Plus por hora nocturna (€)',s.night,'0.01')+'</div><p class="small">Un día de vacaciones o festivo cuenta como tus horas semanales ÷ 5 ('+fmt(s.week*12)+' h). Las horas nocturnas son las trabajadas entre las 22:00 y las 6:00; si no cobras plus, deja 0.</p><div class="foot"><button class="btn" id="cCan">'+(first?'Ahora no':'Cancelar')+'</button><button class="btn p" id="cOk">'+(first?'Empezar':'Guardar')+'</button></div>');
   $('#cCan').onclick=()=>{if(first){S.done=true;saveCfg()}closeS()};
-  $('#cOk').onclick=()=>{const g=id=>Math.max(0,parseFloat($(id).value)||0);S.settings={week:g('#cW'),dayH:Math.min(24,g('#cD')),rate:g('#cR'),comp:g('#cC'),night:g('#cN')};S.done=true;saveCfg();render();closeS();if(first)$('#bTpl').click()};
+  $('#cOk').onclick=()=>{const g=id=>Math.max(0,parseFloat($(id).value)||0);S.settings={week:g('#cW'),rate:g('#cR'),comp:g('#cC'),night:g('#cN')};S.done=true;saveCfg();render();closeS();if(first)$('#bTpl').click()};
 }
 $('#bCfg').addEventListener('click',()=>openCfg());
 $('#bHoy').addEventListener('click',()=>{if(cur.y!==now.getFullYear()||cur.m!==now.getMonth()){cur={y:now.getFullYear(),m:now.getMonth()};render();loadMonth(mk(cur.y,cur.m))}openDay(tk)});
