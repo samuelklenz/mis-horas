@@ -51,13 +51,14 @@ button{cursor:pointer}
 </style>
 <header class="top">
   <div class="wrap">
-    <div><div class="brand">Mis horas</div><div class="st" id="st">Cargando…</div></div>
+    <div><div class="brand">Mis horas</div><div class="st" id="st">Cargando…</div><div class="st" id="adm"></div></div>
     <div class="nav"><button id="prev" aria-label="Mes anterior">‹</button><h1 id="mt">—</h1><button id="next" aria-label="Mes siguiente">›</button></div>
     <div class="tools">
       <button class="btn hoy" id="bHoy">+ Apuntar hoy</button>
       <button class="btn" id="bTpl">Rellenar el mes</button>
       <button class="btn" id="bCfg">Mi contrato</button>
       <button class="btn" id="bBak">Copia</button>
+      <button class="btn" id="bOut" hidden>Salir</button>
     </div>
   </div>
 </header>
@@ -193,6 +194,35 @@ textarea.in{min-height:160px;padding:10px;font-size:13px}
 </style>
 <div class="ov" id="ov"><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 
+<style>
+.auth{position:fixed;inset:0;z-index:30;background:var(--pri);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.auth.on{display:flex}
+.abox{background:var(--card);border-radius:22px;padding:26px 22px;width:min(420px,100%);box-shadow:0 20px 60px #0004}
+.abox svg{width:64px;height:64px;display:block;margin-bottom:10px}
+.abox h2{margin:0 0 6px;font-size:30px;line-height:1.05;font-weight:800}
+.abox p{margin:0 0 16px;color:var(--mut);font-size:15px}
+.seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:14px}
+.seg2 button{min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:700}
+.seg2 button.on{background:var(--pri);color:#fff}
+.abox label{display:block;font-size:14px;font-weight:700;margin-bottom:12px}
+.abox input{display:block;width:100%;margin-top:6px;min-height:48px;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)}
+.abox .go{width:100%;min-height:52px;font-size:18px;margin-top:4px}
+.amsg{margin:12px 0 0!important;font-weight:700;min-height:1.2em}
+.amsg.err{color:#c92a2a}.amsg.ok{color:#2b8a3e}
+</style>
+<div class="auth" id="auth"><div class="abox">
+  <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#2b4fd8"/><circle cx="256" cy="256" r="150" fill="none" stroke="#fff" stroke-width="36"/><path d="M256 170v92l62 40" fill="none" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2>Mis horas</h2>
+  <p id="aTxt">Entra con tu correo para guardar tus horarios en tu cuenta y verlos desde cualquier móvil.</p>
+  <div class="seg2"><button type="button" id="mIn" class="on">Entrar</button><button type="button" id="mUp">Crear cuenta</button></div>
+  <form id="af" novalidate>
+    <label>Correo<input type="email" id="aE" autocomplete="email" inputmode="email" placeholder="tucorreo@ejemplo.com"></label>
+    <label>Contraseña<input type="password" id="aP" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></label>
+    <button class="btn p go" id="aGo">Entrar</button>
+    <p class="amsg" id="aMsg"></p>
+  </form>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -307,33 +337,52 @@ function render(){
   $('#prow').innerHTML=st.rate?li(fmt(norm)+' h normales × '+eur(st.rate),eur(norm/60*st.rate))+li(fmt(comp)+' h complementarias × '+eur(st.comp),eur(comp/60*st.comp))+(st.night?li(fmt(T.ni)+' h nocturnas × '+eur(st.night),eur(plus)):'')+li('Total bruto',eur(gross)):'<li><span>Pon tu precio por hora para ver cuánto vas a ganar.</span></li>';
 }
 
-// guardado
-const pend={},busy={};
-async function flush(p){if(busy[p])return;busy[p]=true;while(pend[p]){const d=pend[p];delete pend[p];try{await db.doc(p).set(d);setSt('Guardado en tu cuenta')}catch(e){setSt('No se pudo guardar en la nube; queda en este dispositivo')}}busy[p]=false}
-function put(p,d){if(!db||!base)return;pend[p]=JSON.parse(JSON.stringify(d));flush(p)}
+// guardado: cuenta de Supabase + copia en el móvil
+const SB=window.supabase?window.supabase.createClient('https://wzftwyqpwjmfumaypank.supabase.co','sb_publishable_7kuC7WE3RB4gl6xQU2rvQw_S6IvVXsh'):null;
+let user=null,tmr=null;
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function saveMonth(k){saveLocal();put(base+'/m-'+k,{days:mon(k).days})}
-function saveCfg(){saveLocal();put(base+'/config',{settings:S.settings,template:S.template,done:!!S.done})}
-async function loadMonth(k){
-  if(!db||!base)return;
-  try{const s=await db.doc(base+'/m-'+k).get();
-    if(s.exists){S.months[k]={days:JSON.parse(JSON.stringify(s.data().days||{}))};saveLocal();render()}
-    else if(S.months[k]&&Object.keys(S.months[k].days).length)saveMonth(k);
-  }catch(e){}
+function cloud(){if(!SB||!user)return;clearTimeout(tmr);tmr=setTimeout(async()=>{
+  const{error}=await SB.from('horas_usuarios').upsert({user_id:user.id,email:user.email,datos:S,actualizado:new Date().toISOString()});
+  setSt(error?'No se pudo guardar en tu cuenta (queda en este móvil)':'Guardado en tu cuenta · '+user.email)},600)}
+function saveMonth(k){saveLocal();cloud()}
+function saveCfg(){saveLocal();cloud()}
+function loadMonth(k){}
+async function afterLogin(u){
+  user=u;$('#auth').classList.remove('on');$('#bOut').hidden=false;setSt('Cargando tus horas…');
+  const{data,error}=await SB.from('horas_usuarios').select('datos').eq('user_id',u.id).maybeSingle();
+  if(error){setSt('No se pudieron cargar tus horas. Revisa tu conexión.');return}
+  if(data&&data.datos&&data.datos.months){const o=data.datos;S={settings:clean(o.settings),template:o.template||null,months:o.months||{},done:!!o.done};saveLocal()}
+  else await SB.from('horas_usuarios').upsert({user_id:u.id,email:u.email,datos:S,actualizado:new Date().toISOString()});
+  setSt('Guardado en tu cuenta · '+u.email);render();welcome();
+  try{const r=await SB.rpc('horas_contar_usuarios');if(typeof r.data==='number')$('#adm').textContent='Usuarios registrados: '+r.data}catch(e){}
 }
-async function init(){
-  if(!window.claude||!claude.use){setSt('Guardado en este dispositivo');welcome();return}
-  const tm=setTimeout(()=>setSt('Sin conexión a tu cuenta: guardado en este dispositivo'),10000);
+function showAuth(){$('#auth').classList.add('on');$('#bOut').hidden=true;$('#adm').textContent=''}
+let mode='in';
+function setMode(m){mode=m;$('#mIn').classList.toggle('on',m==='in');$('#mUp').classList.toggle('on',m==='up');$('#aGo').textContent=m==='in'?'Entrar':'Crear mi cuenta';$('#aP').autocomplete=m==='in'?'current-password':'new-password';msg('')}
+function msg(t,ok){const e=$('#aMsg');e.textContent=t;e.className='amsg '+(t?(ok?'ok':'err'):'')}
+$('#mIn').addEventListener('click',()=>setMode('in'));
+$('#mUp').addEventListener('click',()=>setMode('up'));
+$('#af').addEventListener('submit',async e=>{
+  e.preventDefault();const email=$('#aE').value.trim(),password=$('#aP').value;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return msg('Escribe un correo válido.');
+  if(password.length<6)return msg('La contraseña debe tener al menos 6 caracteres.');
+  if(!SB)return msg('No hay conexión. Inténtalo de nuevo con internet.');
+  $('#aGo').disabled=true;msg(mode==='in'?'Entrando…':'Creando tu cuenta…',true);
   try{
-    const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
-    const id=u?await u.id():null;
-    if(!d||!id){clearTimeout(tm);setSt('Guardado en este dispositivo');welcome();return}
-    db=d;base='data/users/'+id;
-    const c=await db.doc(base+'/config').get();
-    if(c.exists){const o=JSON.parse(JSON.stringify(c.data()));S.settings=clean(o.settings);S.template=o.template||null;S.done=!!o.done;saveLocal()}
-    await loadMonth(mk(cur.y,cur.m));
-    clearTimeout(tm);setSt('Guardado en tu cuenta');render();welcome();
-  }catch(e){clearTimeout(tm);setSt('Guardado en este dispositivo');welcome()}
+    if(mode==='in'){const{data,error}=await SB.auth.signInWithPassword({email,password});
+      if(error)msg(/confirm/i.test(error.message)?'Primero confirma tu correo con el enlace que te enviamos.':'Correo o contraseña incorrectos.');else afterLogin(data.user)}
+    else{const{data,error}=await SB.auth.signUp({email,password});
+      if(error)msg(/registered|exists/i.test(error.message)?'Ese correo ya tiene cuenta: pulsa «Entrar».':'No se pudo crear la cuenta: '+error.message);
+      else if(data.session)afterLogin(data.user);
+      else{msg('Te hemos enviado un correo. Ábrelo, confirma y luego pulsa «Entrar».',true);setMode('in')}}
+  }catch(err){msg('No hay conexión. Inténtalo de nuevo.')}
+  $('#aGo').disabled=false;
+});
+$('#bOut').addEventListener('click',async()=>{await SB.auth.signOut();user=null;S={settings:{...DEF},template:null,months:{}};saveLocal();try{localStorage.removeItem(LS)}catch(e){}render();showAuth()});
+async function init(){
+  if(!SB){setSt('Sin conexión: guardado en este móvil');welcome();return}
+  const{data}=await SB.auth.getSession();
+  if(data.session)afterLogin(data.session.user);else{setSt('');showAuth()}
 }
 
 // ventanas
