@@ -7,9 +7,11 @@
 <meta name="theme-color" content="#2b4fd8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mis horas">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -58,6 +60,7 @@ button{cursor:pointer}
       <button class="btn" id="bTpl">Rellenar el mes</button>
       <button class="btn" id="bCfg">Mi contrato</button>
       <button class="btn" id="bBak">Copia</button>
+      <button class="btn" id="bInst" hidden>Instalar app</button>
       <button class="btn" id="bOut" hidden>Salir</button>
     </div>
   </div>
@@ -485,6 +488,13 @@ $('#bBak').addEventListener('click',()=>{
 
 $('#prev').addEventListener('click',()=>{cur.m--;if(cur.m<0){cur.m=11;cur.y--}render();loadMonth(mk(cur.y,cur.m))});
 $('#next').addEventListener('click',()=>{cur.m++;if(cur.m>11){cur.m=0;cur.y++}render();loadMonth(mk(cur.y,cur.m))});
+
+// instalar como app
+let instEv=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#bInst').hidden=false});
+$('#bInst').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice;instEv=null;$('#bInst').hidden=true});
+window.addEventListener('appinstalled',()=>{$('#bInst').hidden=true});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 
 render();init();
 }

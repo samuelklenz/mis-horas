@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Descargar Mis horas</title>
+<meta name="description" content="Instala la app Mis horas en tu móvil: controla tu horario, horas complementarias y sueldo. Gratis.">
+<meta name="theme-color" content="#2b4fd8">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta property="og:title" content="Descarga Mis horas">
+<meta property="og:description" content="App gratis para controlar tu horario de trabajo y lo que vas a cobrar.">
+<meta property="og:image" content="https://mis-horas.onrender.com/icon-512.png">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--pri:#2b4fd8;--ink:#141a2e;--mut:#5b6378}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--pri);color:var(--ink);font:17px/1.5 Overpass,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:18px}
+.box{background:#fff;border-radius:26px;padding:28px 22px;width:min(440px,100%);text-align:center;box-shadow:0 24px 70px #0005}
+.ic{width:96px;height:96px;margin:0 auto 12px;display:block}
+h1{margin:0;font-size:34px;line-height:1.05;font-weight:800}
+.sub{color:var(--mut);margin:6px 0 20px}
+.go{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;border:0;border-radius:16px;background:var(--pri);color:#fff;font:800 20px Overpass,system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.go[hidden]{display:none}
+.steps{text-align:left;margin:18px 0 0;padding:16px;border-radius:16px;background:#f1f4fd;display:none}
+.steps.on{display:block}
+.steps h2{font-size:17px;margin:0 0 8px}
+.steps ol{margin:0;padding-left:22px}
+.steps li{margin:6px 0}
+.kbd{display:inline-block;padding:0 8px;border-radius:8px;background:#fff;border:1px solid #d6dcef;font-weight:800}
+.alt{display:block;margin-top:14px;color:var(--pri);font-weight:700}
+.ok{color:#2b8a3e;font-weight:800;margin-top:12px;display:none}
+.ft{font-size:13px;color:var(--mut);margin-top:16px}
+</style>
+</head>
+<body>
+<main class="box">
+  <img class="ic" src="/icon-512.png" alt="">
+  <h1>Mis horas</h1>
+  <p class="sub">Tu horario, tus horas complementarias y lo que vas a cobrar. Gratis.</p>
+
+  <button class="go" id="inst" hidden>Instalar la app</button>
+  <a class="go" id="open" href="/">Abrir la app</a>
+  <p class="ok" id="ok">¡Instalada! Búscala en tu pantalla de inicio.</p>
+
+  <section class="steps" id="ios">
+    <h2>En iPhone (con Safari)</h2>
+    <ol>
+      <li>Abre esta página en <b>Safari</b>.</li>
+      <li>Toca el botón <b>Compartir</b> <span class="kbd">⬆︎</span> (abajo en el centro).</li>
+      <li>Baja y toca <b>«Añadir a pantalla de inicio»</b>.</li>
+      <li>Pulsa <b>«Añadir»</b>. ¡Listo!</li>
+    </ol>
+  </section>
+  <section class="steps" id="and">
+    <h2>En Android (con Chrome)</h2>
+    <ol>
+      <li>Pulsa el botón azul <b>«Instalar la app»</b> de arriba.</li>
+      <li>Si no aparece: toca <span class="kbd">⋮</span> arriba a la derecha.</li>
+      <li>Toca <b>«Instalar aplicación»</b> o <b>«Añadir a pantalla de inicio»</b>.</li>
+    </ol>
+  </section>
+  <section class="steps" id="pc">
+    <h2>Estás en un ordenador</h2>
+    <ol>
+      <li>Abre este mismo enlace en tu <b>móvil</b>: <b>mis-horas.onrender.com/instalar</b></li>
+      <li>O instálala aquí: en Chrome, pulsa el icono de instalar en la barra de direcciones.</li>
+    </ol>
+  </section>
+  <a class="alt" href="#" id="other">Ver instrucciones para otro móvil</a>
+  <p class="ft">No hace falta App Store ni Google Play. Entras con tu correo y tus horas se guardan en tu cuenta.</p>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s),ua=navigator.userAgent;
+const ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const and=/android/i.test(ua);
+const show=id=>{document.querySelectorAll('.steps').forEach(s=>s.classList.toggle('on',s.id===id))};
+show(ios?'ios':and?'and':'pc');
+$('#other').addEventListener('click',e=>{e.preventDefault();show(ios?'and':'ios')});
+if(window.matchMedia('(display-mode: standalone)').matches)$('#ok').style.display='block';
+let ev=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('#inst').hidden=false;$('#open').style.cssText='background:#fff;color:#2b4fd8;border:2px solid #2b4fd8;margin-top:10px'});
+$('#inst').addEventListener('click',async()=>{if(!ev)return;ev.prompt();const r=await ev.userChoice;if(r.outcome==='accepted'){$('#inst').hidden=true;$('#ok').style.display='block'}ev=null});
+window.addEventListener('appinstalled',()=>{$('#inst').hidden=true;$('#ok').style.display='block'});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
