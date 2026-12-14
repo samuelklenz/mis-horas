@@ -184,9 +184,36 @@ tfoot td{font-weight:800}
 
 </section>
 <section class="wrap wk" id="tab-dia" hidden>
-  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Día a día</h2><button class="btn" id="bAll">Ver también los días vacíos</button></div><p class="small" id="ddE" style="margin:0 0 10px"></p>
-  <table class="dd"><thead><tr><th>Fecha</th><th>Iniciar</th><th>Terminar</th><th class="xs">Pausa</th><th>Hora</th><th class="xs">Nocturnas</th><th class="xs">Ajustes</th></tr></thead><tbody id="db"></tbody></table>
-  <p class="small">Toca una fila para editar ese día. Al final de cada semana tienes su total.</p>
+<style>
+.dh,.dg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dh div{text-align:center;font-size:13px;font-weight:700;color:var(--mut);padding-bottom:4px}
+.dc{min-height:150px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:7px;text-align:left;display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:1.25;overflow:hidden}
+.dc:hover{border-color:var(--pri)}
+.dc.e{visibility:hidden}
+.dc .n{font-weight:800;color:var(--mut);font-size:13px}.dc .n i{font-style:normal}
+.dc .t{color:var(--pri);font-weight:700}
+:root[data-theme=dark] .dc .t{color:#9fb2ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .dc .t{color:#9fb2ff}}
+.dc .t br{display:none}
+.dc .l{color:var(--mut);font-size:12px}
+.dc .h{margin-top:auto;font-size:17px;font-weight:800}
+.dc .h.o{color:var(--mut);font-weight:600;font-size:14px}
+.dc .xx{font-size:12px;font-weight:800}
+.dc.today{box-shadow:inset 0 0 0 2px var(--pri)}
+.dc.vac{background:var(--vac)}.dc.vac .tg{color:var(--vacI)}
+.dc.fest{background:var(--fest)}.dc.fest .tg{color:var(--festI)}
+.dc.sin{border:2px dashed var(--mut);background:transparent}
+.dc .tg{font-weight:800;font-size:12px;color:var(--mut)}
+.dw{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;background:var(--wk);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+.dw .a{font-weight:800}.dw .a small{font-weight:600;color:var(--mut);margin-left:4px}
+.dw .b{font-size:13px;color:var(--mut)}
+.dw .c{font-size:20px;font-weight:800}
+@media(max-width:600px){.dh,.dg{gap:3px}.dc{min-height:118px;padding:4px;border-radius:8px;font-size:11px}.dc .t i{display:none}.dc .t br{display:inline}.dc .l,.dc .xx{font-size:10px}.dc .tg{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dc .wdn{display:none}.dc .h{font-size:13px}.dc .h.o{font-size:11px}.dc .n{font-size:11px}.dw{padding:8px 10px}.dw .c{font-size:17px}}
+</style>
+  <h2 style="margin:0 0 4px">Día a día</h2>
+  <p class="small" style="margin:0 0 12px">Cada día con su entrada y salida, pausa, horas, <span class="nt">nocturnas (azul)</span> y horas de <span class="plus">más</span> o de <span class="minus">menos</span>. Debajo de cada semana tienes su total. Toca un día para cambiarlo.</p>
+  <div class="dh"><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div></div>
+  <div class="dg" id="dg"></div>
 </section>
 
 <style>
@@ -334,26 +361,21 @@ function render(){
   const adjTd=a=>'<td class="xs num '+(a>0?'plus':a<0?'minus':'')+'">'+(a?fmtS(a):'—')+'</td>';
   $('#wb').innerHTML=W.map((w,i)=>'<tr><td>Sem. '+(i+1)+' <small style="color:var(--mut)">'+rng(w)+'</small></td><td class="num">'+fmt(w.t)+' h</td><td class="num">'+fmt(w.c)+' h</td><td class="num">'+(w.x?'<b class="plus">'+fmt(w.x)+' h</b>':'—')+'</td>'+adjTd(w.adj,1)+'</tr>').join('');
   $('#wf').innerHTML='<tr><td>Total mes</td><td class="num">'+fmt(T.t)+' h</td><td class="num">'+fmt(ctr)+' h</td><td class="num">'+fmt(comp)+' h</td>'+adjTd(T.adj,1)+'</tr>';
-  // dia a dia (estilo WorkTime) con total semanal
-  let L='';
-  D.forEach(x=>{const r=x.r,ty=r?r.type:'',f='<td>';
-    if(r||showAll)L+=row(x,r,ty,f);
+  // dia a dia en calendario, con total de cada semana
+  let G='';for(let i=0;i<off;i++)G+='<div class="dc e"></div>';
+  D.forEach(x=>{const r=x.r,ty=r?r.type:'',c=x.c;let s='<span class="n"><i class="wdn">'+DS[x.wd]+' </i>'+x.d+'</span>';
+    if(ty==='vac'||ty==='fest'||ty==='off'||ty==='sin')s+='<span class="tg">'+({vac:'Vacaciones',fest:'Festivo',off:'Libre',sin:'Sin asignar'}[ty])+'</span>';
+    if(ty==='work'){(r.shifts||[]).forEach(sh=>{s+='<span class="t num">'+esc(sh[0])+'<i> – </i><br>'+esc(sh[1])+'</span>'});
+      if(r.brk)s+='<span class="l">Pausa '+fmt(r.brk)+'</span>'}
+    s+=c.t||r?'<span class="h num">'+fmt(c.t)+'</span>':'<span class="h o num">--:--</span>';
+    if(c.ni)s+='<span class="xx nt num"><i class="wdn">Noct. </i>'+fmt(c.ni)+'</span>';
+    if(c.adj)s+='<span class="xx num '+(c.adj>0?'plus':'minus')+'">'+fmtS(c.adj)+'</span>';
+    G+='<button class="dc '+ty+(x.key===tk?' today':'')+'" data-k="'+x.key+'" aria-label="'+x.d+' de '+MN[m]+'">'+s+'</button>';
     const w=W[x.wi];
-    if(x.d===w.to&&(w.t||showAll))L+=wkRow(x,w);
+    if(x.d===w.to){const pad7=x.d===dim?(7-(x.wd+1)):0;for(let i=0;i<pad7;i++)G+='<div class="dc e"></div>';
+      G+='<div class="dw"><div><div class="a">Semana '+(x.wi+1)+'<small>'+rng(w)+'</small></div><div class="b">Contrato '+fmt(w.c)+(w.x?' · <b class="plus">Compl. '+fmt(w.x)+'</b>':'')+(w.ni?' · <span class="nt">Noct. '+fmt(w.ni)+'</span>':'')+(w.adj?' · <span class="'+(w.adj>0?'plus':'minus')+'">'+fmtS(w.adj)+'</span>':'')+'</div></div><div class="c num">'+fmt(w.t)+' h</div></div>'}
   });
-  $('#ddE').textContent=Object.keys(days).length?'':'Aún no has apuntado ningún día este mes.';
-  $('#bAll').textContent=showAll?'Ocultar los días vacíos':'Ver también los días vacíos';
-  function row(x,r,ty,f){
-    f='<td>'+DS[x.wd]+' '+x.d+'</td>';
-    let mid;
-    if(ty==='vac'||ty==='fest'||ty==='off'||ty==='sin')mid='<td class="e" colspan="2">'+({vac:'Vacaciones',fest:'Festivo',off:'Libre',sin:'Sin asignación'}[ty])+'</td><td class="xs"></td>';
-    else{const sl=r&&r.shifts&&r.shifts.length?r.shifts:null;
-      mid=sl?'<td class="t num">'+sl.map(s=>esc(s[0])).join('<br>')+'</td><td class="t num">'+sl.map(s=>esc(s[1])).join('<br>')+'</td>':'<td class="e num">--:--</td><td class="e num">--:--</td>';
-      mid+='<td class="xs '+(r&&r.brk?'t':'e')+' num">'+(r&&r.brk?fmt(r.brk):'--:--')+'</td>'}
-    return '<tr class="day" data-k="'+x.key+'">'+f+mid+'<td class="num"><b>'+(x.c.t?fmt(x.c.t):'--:--')+'</b>'+(x.c.adj?'<small class="mo '+(x.c.adj>0?'plus':'minus')+'">'+fmtS(x.c.adj)+'</small>':'')+(x.c.ni?'<small class="mo nt">Noct. '+fmt(x.c.ni)+'</small>':'')+'</td><td class="xs num nt">'+(x.c.ni?fmt(x.c.ni):'')+'</td><td class="xs num '+(x.c.adj>0?'plus':'minus')+'">'+(x.c.adj?fmtS(x.c.adj):'')+'</td></tr>';
-  }
-  function wkRow(x,w){return '<tr class="wkr"><td>Semana '+(x.wi+1)+' <small>'+rng(w)+'</small></td><td colspan="2"><small>Contrato '+fmt(w.c)+(w.x?' · <span class="plus">Compl. '+fmt(w.x)+'</span>':'')+'</small></td><td class="xs"></td><td class="num">'+fmt(w.t)+'</td><td class="xs num nt">'+(w.ni?fmt(w.ni):'')+'</td><td class="xs num '+(w.adj>0?'plus':'minus')+'">'+(w.adj?fmtS(w.adj):'')+'</td></tr>'}
-  $('#db').innerHTML=L;
+  $('#dg').innerHTML=G;
   // resumen
   $('#tl').textContent='Horas en '+MN[m].toLowerCase();
   $('#tot').textContent=fmt(T.t)+' h';
@@ -513,7 +535,7 @@ sh.addEventListener('click',e=>{
   }
 });
 $('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)openDay(b.dataset.k)});
-$('#db').addEventListener('click',e=>{const b=e.target.closest('tr[data-k]');if(b)openDay(b.dataset.k)});
+$('#dg').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)openDay(b.dataset.k)});
 
 // plantilla semanal
 $('#bTpl').addEventListener('click',()=>{
@@ -539,7 +561,6 @@ function openCfg(first){
 }
 $('#bCfg').addEventListener('click',()=>openCfg());
 $('#bHoy').addEventListener('click',()=>{if(cur.y!==now.getFullYear()||cur.m!==now.getMonth()){cur={y:now.getFullYear(),m:now.getMonth()};render();loadMonth(mk(cur.y,cur.m))}openDay(tk)});
-$('#bAll').addEventListener('click',()=>{showAll=!showAll;render()});
 function welcome(){if(S.done||Object.values(S.months).some(x=>Object.keys(x.days).length))return;openCfg(true)}
 $('#payBox').addEventListener('click',e=>{if(e.target.id==='fix')openCfg()});
 
