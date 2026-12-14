@@ -67,7 +67,32 @@ button{cursor:pointer}
 </header>
 
 <style>
-.main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;padding-block:22px}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:6px;max-width:1180px;margin:16px auto 0;padding:0 max(4vw,14px)}
+.tabs button{flex:1;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.tabs svg{width:22px;height:22px}
+@media(max-width:700px){
+  body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;margin:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px #0001}
+  .tabs button{min-height:58px;font-size:12px;border:0;background:transparent}
+  .tabs button.on{background:var(--pri2);color:var(--pri)}
+}
+.strip{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.strip button{flex:1;min-width:0;min-height:56px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;text-align:left}
+.strip small{display:block;font-size:12px;color:var(--mut);font-weight:600}
+.strip b{font-size:20px;font-weight:800}
+</style>
+<nav class="tabs" id="tabs" aria-label="Apartados">
+  <button data-t="cal" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
+  <button data-t="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Resumen</button>
+  <button data-t="sem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Semanas</button>
+  <button data-t="dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Día a día</button>
+</nav>
+
+<style>
+.main{padding-block:18px}
+.main .side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
 @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
 .cal-h,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .cal-h div{text-align:center;font-size:13px;font-weight:700;color:var(--mut);padding-bottom:4px}
@@ -90,7 +115,8 @@ button{cursor:pointer}
 @media(max-width:600px){.cal,.cal-h{gap:3px}.d{min-height:62px;padding:4px;border-radius:8px;overflow:hidden}.d .sh,.d .a.nt{display:none}.d .tg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.d .h{font-size:14px}.d .n,.d .a,.d .tg{font-size:11px}}
 </style>
 <main class="wrap main">
-  <section aria-label="Calendario del mes">
+  <section aria-label="Calendario del mes" id="tab-cal">
+    <div class="strip" id="strip"></div>
     <div class="cal-h"><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div></div>
     <div class="cal" id="cal"></div>
     <div class="legend"><span><i style="background:var(--vac)"></i>Vacaciones</span><span><i style="background:var(--fest)"></i>Festivo</span><span><i style="border:2px dashed var(--mut)"></i>Sin asignar</span><span class="plus">+ horas de más</span><span class="minus">− horas de menos</span><span class="nt">Noct. = horas nocturnas</span></div>
@@ -113,7 +139,7 @@ button{cursor:pointer}
 .more{margin-top:10px}.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--pri)}
 .fix{min-height:44px;border:0;background:none;color:var(--pri);font-weight:800;font-size:clamp(32px,5vw,44px);padding:0}
 </style>
-  <aside class="side">
+  <aside class="side" id="tab-res" hidden>
     <div class="card">
       <div class="lab" id="tl">Horas este mes</div>
       <div class="big num" id="tot">0:00 h</div>
@@ -130,7 +156,7 @@ button{cursor:pointer}
 </main>
 
 <style>
-.wk{padding-bottom:40px}
+.wk{padding-block:18px 40px}
 .wk h2{font-size:22px;margin:0 0 10px;line-height:1.1}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right}
@@ -151,12 +177,14 @@ tfoot td{font-weight:800}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-8.5em;color:var(--mut)}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<section class="wrap wk">
+<section class="wrap wk" id="tab-sem" hidden>
   <h2>Semana a semana</h2>
   <table class="dd wt"><thead><tr><th>Semana</th><th>Horas</th><th>Contrato</th><th>Compl.</th><th class="xs">Ajustes</th></tr></thead><tbody id="wb"></tbody><tfoot id="wf"></tfoot></table>
   <p class="small">Complementarias = horas que pasan de tu contrato en esa semana. Si la semana empieza o acaba en otro mes, su contrato se reparte por los días de este mes (horas semanales ÷ 5 por día, sin pasar de tus horas semanales).</p>
 
-  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:28px"><h2 style="margin:0">Día a día</h2><button class="btn" id="bAll">Ver también los días vacíos</button></div><p class="small" id="ddE" style="margin:0 0 10px"></p>
+</section>
+<section class="wrap wk" id="tab-dia" hidden>
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Día a día</h2><button class="btn" id="bAll">Ver también los días vacíos</button></div><p class="small" id="ddE" style="margin:0 0 10px"></p>
   <table class="dd"><thead><tr><th>Fecha</th><th>Iniciar</th><th>Terminar</th><th class="xs">Pausa</th><th>Hora</th><th class="xs">Nocturnas</th><th class="xs">Ajustes</th></tr></thead><tbody id="db"></tbody></table>
   <p class="small">Toca una fila para editar ese día. Al final de cada semana tienes su total.</p>
 </section>
@@ -337,6 +365,7 @@ function render(){
   h+=li('Horas de más / de menos',T.adj?fmtS(T.adj)+' h':'0:00 h',T.adj>0?'plus':T.adj<0?'minus':'');
   h+=li('Horas nocturnas',fmt(T.ni)+' h','nt');
   $('#rows').innerHTML=h;h='';
+  $('#strip').innerHTML=(isCur?'<button data-go="res"><small>Hoy</small><b class="num">'+fmt(calc(days[tk]).t)+'</b></button><button data-go="sem"><small>Esta semana</small><b class="num">'+fmt(tw.t)+'</b></button>':'')+'<button data-go="res"><small>Este mes</small><b class="num">'+fmt(T.t)+'</b></button>'+(T.adj?'<button data-go="dia"><small>De más / menos</small><b class="num '+(T.adj>0?'plus':'minus')+'">'+fmtS(T.adj)+'</b></button>':'');
   h+=li('Horas de turnos',fmt(T.sh)+' h');
   if(T.mod)h+=li('Horas por cambios de horario',fmtS(T.mod)+' h',T.mod>0?'plus':'minus');
   h+=li('Vacaciones y festivos ('+T.vd+(T.vd===1?' día)':' días)'),fmt(T.vac)+' h');
@@ -531,6 +560,13 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$(
 $('#bInst').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice;instEv=null;$('#bInst').hidden=true});
 window.addEventListener('appinstalled',()=>{$('#bInst').hidden=true});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+
+// pestañas
+const TABS=['cal','res','sem','dia'];
+function tab(t){if(!TABS.includes(t))t='cal';TABS.forEach(x=>{$('#tab-'+x).hidden=x!==t});document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));try{localStorage.setItem('mishoras-tab',t)}catch(e){}window.scrollTo(0,0)}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)});
+$('#strip').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)tab(b.dataset.go)});
+try{tab(localStorage.getItem('mishoras-tab')||'cal')}catch(e){tab('cal')}
 
 render();init();
 }
