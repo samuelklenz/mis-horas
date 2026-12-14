@@ -182,6 +182,10 @@ tfoot td{font-weight:800}
 .adjv{margin-top:8px;font-size:15px;min-height:28px}
 .lnk{border:0;background:none;color:var(--pri);font-weight:700;text-decoration:underline;min-height:32px}
 .live{font-size:20px}
+.sv{background:var(--pri2);border-radius:14px;padding:14px;margin-bottom:12px}
+.svt{font-size:26px;font-weight:800;line-height:1.25}
+.svo{margin-top:6px;font-size:15px}
+.bigb{width:100%;min-height:54px;font-size:18px}
 .adj .sg{width:48px;height:44px;flex:none;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:20px;font-weight:800}
 .adj .sg.on.p{background:var(--plus);color:#fff;border-color:var(--plus)}
 .adj .sg.on.m{background:var(--minus);color:#fff;border-color:var(--minus)}
@@ -255,24 +259,25 @@ const setSt=t=>{$('#st').textContent=t};
 const tk=dk(now.getFullYear(),now.getMonth(),now.getDate());
 
 function calc(r){
-  if(!r)return{sh:0,adj:0,vac:0,t:0,ni:0};
-  const w=r.type==='work',sl=w?(r.shifts||[]):[];
-  const sh=Math.max(0,sl.reduce((a,s)=>a+dur(s[0],s[1]),0)-(w?(r.brk||0):0));
+  if(!r)return{sh:0,adj:0,vac:0,t:0,ni:0,mod:0};
+  const w=r.type==='work',sl=w?(r.shifts||[]):[],sum=a=>a.reduce((x,s)=>x+dur(s[0],s[1]),0);
+  const real=sum(sl),plan=w&&r.orig&&r.orig.length?sum(r.orig):real,mod=real-plan;
+  const sh=Math.max(0,plan-(w?(r.brk||0):0));
   const vac=(r.type==='vac'||r.type==='fest')?S.settings.week*60/5:0;
-  const adj=w?(r.adj||0):0;
-  return{sh,adj,vac,t:sh+adj+vac,ni:sl.reduce((a,s)=>a+night(s[0],s[1]),0)};
+  const adj=w?(r.adj||0)+mod:0;
+  return{sh,adj,vac,t:sh+adj+vac,ni:sl.reduce((a,s)=>a+night(s[0],s[1]),0),mod};
 }
 
 function render(){
   const{y,m}=cur,days=mon(mk(y,m)).days,st=S.settings;
   $('#mt').textContent=MN[m]+' '+y;
   const off=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate();
-  const W=[],D=[],T={sh:0,adj:0,vac:0,t:0,wd:0,vd:0,ni:0};let cells='';
+  const W=[],D=[],T={sh:0,adj:0,vac:0,t:0,wd:0,vd:0,ni:0,mod:0};let cells='';
   for(let i=0;i<off;i++)cells+='<div class="d e"></div>';
   for(let d=1;d<=dim;d++){
     const key=dk(y,m,d),r=days[key],c=calc(r),wi=Math.floor((off+d-1)/7);
     const w=W[wi]||(W[wi]={from:d,to:d,n:0,t:0,adj:0,ni:0});w.to=d;w.n++;w.t+=c.t;w.adj+=c.adj;w.ni+=c.ni;
-    for(const k of['sh','adj','vac','t','ni'])T[k]+=c[k];
+    for(const k of['sh','adj','vac','t','ni','mod'])T[k]+=c[k];
     if(r&&r.type==='work'&&c.sh>0)T.wd++;if(r&&(r.type==='vac'||r.type==='fest'))T.vd++;
     D.push({d,key,r,c,wd:(off+d-1)%7,wi});
     const ty=r?r.type:'';
@@ -329,6 +334,7 @@ function render(){
   h+=li('Horas nocturnas',fmt(T.ni)+' h','nt');
   $('#rows').innerHTML=h;h='';
   h+=li('Horas de turnos',fmt(T.sh)+' h');
+  if(T.mod)h+=li('Horas por cambios de horario',fmtS(T.mod)+' h',T.mod>0?'plus':'minus');
   h+=li('Vacaciones y festivos ('+T.vd+(T.vd===1?' día)':' días)'),fmt(T.vac)+' h');
   h+=li('Contrato este mes',fmt(ctr)+' h');
   h+=li('Días trabajados',T.wd);
@@ -403,31 +409,45 @@ function recent(){
   return[...seen.entries()].slice(0,6);
 }
 
-let ed=null,edKey=null,recs=[];
+let ed=null,edKey=null,recs=[],edMode='edit',saved=[];
 function openDay(key){
   const[y,m,d]=key.split('-').map(Number),r=mon(mk(y,m-1)).days[key];
   if(r)ed=JSON.parse(JSON.stringify(r));
   else{const wd=(new Date(y,m-1,d).getDay()+6)%7,t=S.template&&S.template[wd];ed={type:'work',shifts:t&&t.length?t.map(s=>[...s]):[['','']],adj:0,brk:0,note:''}}
   if(!ed.shifts||!ed.shifts.length)ed.shifts=[['','']];
+  saved=r&&r.type==='work'&&r.shifts?JSON.parse(JSON.stringify(r.shifts)):[];
+  edMode=saved.length?'view':'edit';
   recs=recent();edKey=key;drawDay();
 }
 function drawDay(){
   const[y,m,d]=edKey.split('-').map(Number);
   const wn=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][new Date(y,m-1,d).getDay()];
   const T=[['work','Trabajo'],['vac','Vacaciones'],['fest','Festivo'],['off','Libre']];
-  let h='<h3>'+wn+' '+d+' de '+MN[m-1].toLowerCase()+'</h3><div class="seg">'+T.map(t=>'<button data-ty="'+t[0]+'" class="'+(ed.type===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>';
+  const ttl=wn+' '+d+' de '+MN[m-1].toLowerCase(),shw=a=>a.map(s=>esc(s[0])+' – '+esc(s[1])).join(' / ');
+  const qa='<span class="fl">¿Te has quedado más o menos tiempo? (toca las veces que haga falta)</span><div class="qa">'+[-60,-30,-15,15,30,60].map(v=>'<button data-qa="'+v+'" class="'+(v>0?'qp':'qm')+'">'+(v>0?'+':'−')+(Math.abs(v)>=60?'1 h':Math.abs(v)+' min')+'</button>').join('')+'</div><div class="adjv" id="adjv"></div>';
+  if(edMode==='view'){
+    const c=calc(ed);
+    let v='<h3>'+ttl+'</h3><div class="sv"><div class="lab">Horario guardado</div><div class="svt num">'+ed.shifts.map(s=>esc(s[0])+' – '+esc(s[1])).join('<br>')+'</div>';
+    if(ed.orig&&ed.orig.length)v+='<div class="svo">Horario original: '+shw(ed.orig)+'<br><b class="'+(c.mod>0?'plus':'minus')+'">'+fmtS(c.mod)+' h '+(c.mod>=0?'añadidas':'quitadas')+' por el cambio</b></div>';
+    v+='</div><button class="btn p bigb" id="dMod">Modificar horario</button><p class="small">¿Te han cambiado el horario? Pulsa aquí, pon el nuevo y la diferencia se guarda como horas añadidas.</p>'+qa;
+    v+='<div class="live" id="lv"></div><div class="foot"><button class="btn g del" id="dDel">Borrar día</button><button class="btn" id="dCan">Cerrar</button><button class="btn p" id="dOk" style="min-width:140px;min-height:52px;font-size:18px">Guardar</button></div>';
+    openS(v);live();return;
+  }
+  const isMod=saved.length&&ed.type==='work';
+  let h='<h3>'+(isMod?'Modificar horario · ':'')+ttl+'</h3><div class="seg">'+T.map(t=>'<button data-ty="'+t[0]+'" class="'+(ed.type===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>';
   if(ed.type==='work'){
     if(recs.length)h+='<span class="fl">Tus horarios de otros días (toca uno y listo)</span><div class="rec">'+recs.map((r,i)=>'<button data-rc="'+i+'">'+esc(r[0])+'</button>').join('')+'</div>';
-    h+='<span class="fl">¿A qué hora entras y sales?</span>'+ed.shifts.map((s,i)=>'<div class="sr"><input type="time" data-s="'+i+'" data-p="0" value="'+esc(s[0])+'" aria-label="Iniciar"><span>a</span><input type="time" data-s="'+i+'" data-p="1" value="'+esc(s[1])+'" aria-label="Terminar">'+(ed.shifts.length>1?'<button class="x" data-rm="'+i+'" aria-label="Quitar turno">×</button>':'')+'</div>').join('');
+    if(isMod)h+='<div class="sv"><div class="lab">Horario original</div><div class="svo" style="margin:0"><b>'+shw(ed.orig&&ed.orig.length?ed.orig:saved)+'</b></div>'+(ed.orig&&ed.orig.length?'<button class="lnk" id="dRst">Volver al horario original</button>':'')+'</div>';
+    h+='<span class="fl">'+(isMod?'¿Cuál es tu nuevo horario?':'¿A qué hora entras y sales?')+'</span>'+ed.shifts.map((s,i)=>'<div class="sr"><input type="time" data-s="'+i+'" data-p="0" value="'+esc(s[0])+'" aria-label="Iniciar"><span>a</span><input type="time" data-s="'+i+'" data-p="1" value="'+esc(s[1])+'" aria-label="Terminar">'+(ed.shifts.length>1?'<button class="x" data-rm="'+i+'" aria-label="Quitar turno">×</button>':'')+'</div>').join('');
     h+='<button class="btn g" id="addS">+ Tengo turno partido (añadir otro turno)</button>';
-    h+='<span class="fl">¿Te has quedado más o menos tiempo? (toca las veces que haga falta)</span><div class="qa">'+[-60,-30,-15,15,30,60].map(v=>'<button data-qa="'+v+'" class="'+(v>0?'qp':'qm')+'">'+(v>0?'+':'−')+(Math.abs(v)>=60?'1 h':Math.abs(v)+' min')+'</button>').join('')+'</div><div class="adjv" id="adjv"></div>';
+    h+=qa;
   }
   h+='<details class="more"'+(ed.brk||ed.note?' open':'')+'><summary>Más opciones'+(ed.type==='work'?' (pausa, nota)':' (nota)')+'</summary>'+(ed.type==='work'?'<span class="fl">Pausa que no cuenta (minutos)</span><input class="in" type="number" min="0" step="5" id="brk" value="'+(ed.brk||0)+'" style="width:130px">':'')+'<span class="fl">Nota</span><input class="in" id="nt" value="'+esc(ed.note||'')+'" placeholder="Ej.: cubrí a un compañero"></details>';
   h+='<div class="live" id="lv"></div><div class="foot"><button class="btn g del" id="dDel">Borrar día</button><button class="btn" id="dCan">Cancelar</button><button class="btn p" id="dOk" style="min-width:140px;min-height:52px;font-size:18px">Guardar</button></div>';
   openS(h);live();
 }
 function readEd(){if(ed.type!=='work')return;if($('#brk'))ed.brk=Math.max(0,+$('#brk').value||0)}
-function live(){readEd();const c=calc(ed);const av=$('#adjv');if(av)av.innerHTML=ed.adj?'Ajuste: <b class="'+(ed.adj>0?'plus':'minus')+'">'+fmtS(ed.adj)+'</b> <button class="lnk" id="adjX">Quitar</button>':'<span style="color:var(--mut)">Sin horas de más ni de menos</span>';$('#lv').innerHTML='Total del día: '+fmt(c.t)+' h'+(c.adj?' <span class="'+(c.adj>0?'plus':'minus')+'">('+fmtS(c.adj)+' ajuste)</span>':'')+(c.ni?' · <span class="nt">'+fmt(c.ni)+' h nocturnas</span>':'')}
+function live(){readEd();const pl=edMode==='edit'&&saved.length&&ed.type==='work'?(ed.orig&&ed.orig.length?ed.orig:saved):null,c=calc(pl?{...ed,orig:pl}:ed);const av=$('#adjv');if(av)av.innerHTML=ed.adj?'Ajuste: <b class="'+(ed.adj>0?'plus':'minus')+'">'+fmtS(ed.adj)+'</b> <button class="lnk" id="adjX">Quitar</button>':'<span style="color:var(--mut)">Sin horas de más ni de menos</span>';$('#lv').innerHTML='Total del día: '+fmt(c.t)+' h'+(c.adj-c.mod?' <span class="'+(c.adj-c.mod>0?'plus':'minus')+'">('+fmtS(c.adj-c.mod)+' de más/menos)</span>':'')+(c.ni?' · <span class="nt">'+fmt(c.ni)+' h nocturnas</span>':'')+(c.mod?'<br><span class="'+(c.mod>0?'plus':'minus')+'">'+fmtS(c.mod)+' h '+(c.mod>0?'añadidas':'quitadas')+' por el cambio de horario</span>':'')}
 sh.addEventListener('input',e=>{if(!edKey)return;const t=e.target;if(t.dataset.s!=null)ed.shifts[+t.dataset.s][+t.dataset.p]=t.value;if(t.id==='nt')ed.note=t.value;live()});
 sh.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||!edKey)return;
@@ -437,11 +457,15 @@ sh.addEventListener('click',e=>{
   else if(b.dataset.rm!=null){readEd();ed.shifts.splice(+b.dataset.rm,1);drawDay()}
   else if(b.dataset.qa){ed.adj=(ed.adj||0)+(+b.dataset.qa);live()}
   else if(b.id==='adjX'){ed.adj=0;live()}
+  else if(b.id==='dMod'){edMode='edit';drawDay()}
+  else if(b.id==='dRst'){ed.shifts=ed.orig.map(s=>[...s]);delete ed.orig;saved=[];drawDay()}
   else if(b.id==='dCan')closeS();
   else if(b.id==='dDel'||b.id==='dOk'){
     const[y,m]=edKey.split('-').map(Number),k=mk(y,m-1),days=mon(k).days;
     if(b.id==='dOk'){readEd();const r={type:ed.type,note:(ed.note||'').trim()};
-      if(ed.type==='work'){r.shifts=ed.shifts.filter(s=>s[0]&&s[1]);r.adj=ed.adj||0;r.brk=ed.brk||0}
+      if(ed.type==='work'){r.shifts=ed.shifts.filter(s=>s[0]&&s[1]);r.adj=ed.adj||0;r.brk=ed.brk||0;
+        const plan=ed.orig&&ed.orig.length?ed.orig:(edMode==='edit'&&saved.length?saved:null);
+        if(plan&&r.shifts.length&&JSON.stringify(plan)!==JSON.stringify(r.shifts))r.orig=plan}
       if(r.type==='work'&&!r.shifts.length&&!r.adj&&!r.note)delete days[edKey];else days[edKey]=r;
     }else delete days[edKey];
     closeS();saveMonth(k);render();
