@@ -413,8 +413,8 @@ let ed=null,edKey=null,recs=[],edMode='edit',saved=[];
 function openDay(key){
   const[y,m,d]=key.split('-').map(Number),r=mon(mk(y,m-1)).days[key];
   if(r)ed=JSON.parse(JSON.stringify(r));
-  else{const wd=(new Date(y,m-1,d).getDay()+6)%7,t=S.template&&S.template[wd];ed={type:'work',shifts:t&&t.length?t.map(s=>[...s]):[['','']],adj:0,brk:0,note:''}}
-  if(!ed.shifts||!ed.shifts.length)ed.shifts=[['','']];
+  else{const wd=(new Date(y,m-1,d).getDay()+6)%7,t=S.template&&S.template[wd];ed={type:'work',shifts:t&&t.length?t.map(s=>[...s]):[['08:00','16:00']],adj:0,brk:0,note:''}}
+  if(!ed.shifts||!ed.shifts.length)ed.shifts=[['08:00','16:00']];
   saved=r&&r.type==='work'&&r.shifts?JSON.parse(JSON.stringify(r.shifts)):[];
   edMode=saved.length?'view':'edit';
   recs=recent();edKey=key;drawDay();
