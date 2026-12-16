@@ -412,7 +412,7 @@ function saveMonth(k){saveLocal();cloud()}
 function saveCfg(){saveLocal();cloud()}
 function loadMonth(k){}
 async function afterLogin(u){
-  user=u;$('#auth').classList.remove('on');$('#bOut').hidden=false;setSt('Cargando tus horas…');
+  user=u;SB.rpc('app_registrar',{p_app:'mis-horas'}).then(()=>{},()=>{});/* panel de usuarios */$('#auth').classList.remove('on');$('#bOut').hidden=false;setSt('Cargando tus horas…');
   const{data,error}=await SB.from('horas_usuarios').select('datos').eq('user_id',u.id).maybeSingle();
   if(error){setSt('No se pudieron cargar tus horas. Revisa tu conexión.');return}
   if(data&&data.datos&&data.datos.months){const o=data.datos;S={settings:clean(o.settings),template:o.template||null,months:o.months||{},done:!!o.done};saveLocal()}
